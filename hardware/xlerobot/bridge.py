@@ -217,8 +217,10 @@ def serve(port: int, vla_url: str, prompt: str, show_images: bool = False) -> No
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=4))
     bridge = BridgeService(inference_client, show_images=show_images)
     services_pb2_grpc.add_AsyncInferenceServicer_to_server(bridge, server)
-    server.add_insecure_port(f"[::]:{port}")
-    logger.info(f"Bridge started on port {port}")
+    # LeRobot observations use pickle. Keep the listener on loopback.
+    host = "127.0.0.1"
+    bound_port = server.add_insecure_port(f"{host}:{port}")
+    logger.info("Bridge started on %s:%d", host, bound_port)
     server.start()
 
     try:

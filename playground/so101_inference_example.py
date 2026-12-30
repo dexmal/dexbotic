@@ -18,7 +18,6 @@ import logging
 import math
 import os
 import pickle
-import socket
 import sys
 import threading
 import time
@@ -144,18 +143,6 @@ def receive_bytes_in_chunks(iterator, queue, shutdown_event, log_prefix=""):
     return None
 
 
-def get_local_ip():
-    """Get local IP address."""
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
-    except Exception:
-        return "127.0.0.1"
-
-
 # ============================================================================
 # Lerobot-compatible Classes (for pickle deserialization)
 # ============================================================================
@@ -232,6 +219,13 @@ logger = logging.getLogger("SO101Server")
 # Default configuration
 DEFAULT_MODEL_PATH = "model_path"
 DEFAULT_PORT = 8080
+# LeRobot observations use pickle. Bind only numeric loopback addresses.
+LOOPBACK_HOSTS = {
+    "127.0.0.1": "127.0.0.1",
+    "localhost": "127.0.0.1",
+    "::1": "[::1]",
+    "[::1]": "[::1]",
+}
 ACTION_DIM = 6
 ACTION_REPEAT_TIMES = int(os.environ.get("ACTION_REPEAT_TIMES", "1"))
 
@@ -548,7 +542,10 @@ def main():
     )
     parser.add_argument("--model_path", type=str, default=DEFAULT_MODEL_PATH)
     parser.add_argument(
-        "--host", type=str, default="0.0.0.0", help="Bind address (default: 0.0.0.0)"
+        "--host",
+        choices=LOOPBACK_HOSTS,
+        default="127.0.0.1",
+        help="Loopback address only (default: 127.0.0.1)",
     )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--task", type=str, default="Pick up the object")
@@ -557,13 +554,13 @@ def main():
     parser.add_argument("--repeat_times", type=int, default=ACTION_REPEAT_TIMES)
 
     args = parser.parse_args()
-    local_ip = get_local_ip()
+    host = LOOPBACK_HOSTS[args.host]
 
     logger.info("=" * 60)
     logger.info("SO101 Inference Server")
     logger.info("=" * 60)
     logger.info(f"Model: {args.model_path}")
-    logger.info(f"Bind: {args.host}:{args.port}")
+    logger.info(f"Bind: {host}:{args.port}")
     logger.info(f"Task: {args.task}")
     logger.info(f"Action dim: {args.action_dim}")
     logger.info("=" * 60)
@@ -576,11 +573,10 @@ def main():
     )
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=4))
     add_AsyncInferenceServicer_to_server(servicer, server)
-    server.add_insecure_port(f"{args.host}:{args.port}")
+    bound_port = server.add_insecure_port(f"{host}:{args.port}")
     server.start()
 
-    logger.info(f"gRPC server running on {args.host}:{args.port}")
-    logger.info(f"lerobot_client URL: {local_ip}:{args.port}")
+    logger.info("gRPC server running on %s:%d", host, bound_port)
     logger.info("Waiting for lerobot_client to connect...")
 
     try:

@@ -121,6 +121,11 @@ This section starts three processes:
 - **Bridge Server**: Receives robot images, forwards requests to the VLA policy, and returns actions.
 - **Robot Client**: Runs on the robot side, streams observations to the Bridge, and executes actions.
 
+> **Security** — Run the Bridge and LeRobot client on the same trusted host.
+> The Bridge listens only on `127.0.0.1`. Other local users can still connect,
+> and unpickling untrusted observations or actions can execute code.
+> For a remote model, use an HTTPS endpoint or a secure tunnel to the policy server.
+
 Before you start, put those scripts into your SO101 working directory (replace paths as needed):
 
 ```bash
@@ -147,14 +152,14 @@ Once started, this service waits for the robot connection and is responsible for
 cd ~/path/to/SO101
 conda activate lerobot 
 
-# Please modify --vla_url (VLA policy URL) according to your actual situation
+# This example runs the policy server on the same machine.
 python bridge_server.py \
-  --vla_url http://your_ip:7899 \
+  --vla_url http://127.0.0.1:7891 \
   --prompt "Press the button"
 ```
 
 **Parameter Explanation:**
-- `--vla_url`: Specifies the API endpoint of the VLA policy; please replace the example IP (`your_ip`) with your actual backend server address.
+- `--vla_url` sets the policy server's base URL. Match the port to `CogActInferenceConfig.port` in `playground/example_exp.py` (default `7891`).
 - `--prompt`: The text prompt sent to the model, which must strictly match the instruction used during training (including punctuation) to ensure correct inference behavior.
 
 **Success Indicators:**
@@ -162,8 +167,7 @@ python bridge_server.py \
 If your configuration is correct, these logs will be shown in the Terminal 2:
 
 ```text
-Bridge Server started on [::]:8080
-Waiting for Dual-Camera Robot Client...
+Bridge Server started on 127.0.0.1:8080
 ```
 
 ### Start Robot Client (Terminal 3)
@@ -188,7 +192,7 @@ python -m lerobot.async_inference.robot_client \
 
 **Key Parameter Explanation:**
 - `--actions_per_chunk=32`: Defines the total number of actions received by the client in a single inference.
-- `--server_address`: If the Bridge Server is on the local machine, enter `127.0.0.1:8080`; if on another computer, enter that computer's IP.
+- `--server_address`: Use the local address printed by the Bridge (default `127.0.0.1:8080`).
 
 
 ## Successful Run Indicators

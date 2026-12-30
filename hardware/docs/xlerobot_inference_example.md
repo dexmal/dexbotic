@@ -179,6 +179,11 @@ deepspeed playground/train_xlerobot_<your_task>.py --task train
 
 ## 🧩 Phase 3: Real-World Deployment
 
+> **Security** — Run the Bridge and LeRobot client on the same trusted host.
+> The Bridge listens only on `127.0.0.1`. Other local users can still connect,
+> and unpickling untrusted observations or actions can execute code.
+> For a remote model, point `--vla_url` at the policy server over a secure connection.
+
 **Terminal 1 — VLA Policy Server (GPU server / workstation)**:
 
 ```bash
