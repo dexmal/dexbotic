@@ -23,6 +23,7 @@
 # ActionOutputForCausalLM) the same way pi0/pi05 are, exposing a training
 # ``forward`` and an ``inference_action`` entry point.
 
+import os
 from typing import Any, Optional
 
 import torch
@@ -336,11 +337,10 @@ def _shard_path(ckpt_path: str, name: str) -> str:
     The name comes from the checkpoint, so it must stay inside the directory. Symlinks are
     not resolved, because the HF cache stores snapshot files as links into its blob store.
     """
-    root = os.path.normpath(ckpt_path)
-    path = os.path.normpath(os.path.join(root, name))
-    if os.path.isabs(name) or os.path.commonpath([root, path]) != root:
+    path = os.path.normpath(name)
+    if os.path.isabs(name) or path.split(os.sep)[0] == os.pardir:
         raise ValueError(f"Shard path {name!r} in model.safetensors.index.json points outside {ckpt_path}")
-    return path
+    return os.path.join(ckpt_path, path)
 
 
 def load_pretrained_gr00t(
@@ -358,7 +358,6 @@ def load_pretrained_gr00t(
     """
     import glob
     import json
-    import os
 
     from safetensors.torch import load_file
 
