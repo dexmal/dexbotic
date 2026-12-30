@@ -23,6 +23,7 @@
 # ActionOutputForCausalLM) the same way pi0/pi05 are, exposing a training
 # ``forward`` and an ``inference_action`` entry point.
 
+import os
 from typing import Any, Optional
 
 import torch
@@ -330,6 +331,18 @@ class GR00TSonicForCausalLM(DexboticForCausalLM, ActionOutputForCausalLM):
         )
 
 
+def _shard_path(ckpt_path: str, name: str) -> str:
+    """Join a shard file name from an index file onto the checkpoint directory.
+
+    The name comes from the checkpoint, so it must stay inside the directory. Symlinks are
+    not resolved, because the HF cache stores snapshot files as links into its blob store.
+    """
+    path = os.path.normpath(name)
+    if os.path.isabs(name) or path.split(os.sep)[0] == os.pardir:
+        raise ValueError(f"Shard path {name!r} in model.safetensors.index.json points outside {ckpt_path}")
+    return os.path.join(ckpt_path, path)
+
+
 def load_pretrained_gr00t(
     model: "GR00TSonicForCausalLM", ckpt_path: str, verbose: bool = True
 ):
@@ -345,7 +358,6 @@ def load_pretrained_gr00t(
     """
     import glob
     import json
-    import os
 
     from safetensors.torch import load_file
 
@@ -363,7 +375,7 @@ def load_pretrained_gr00t(
     idx_path = os.path.join(ckpt_path, "model.safetensors.index.json")
     if os.path.exists(idx_path):
         weight_map = json.load(open(idx_path))["weight_map"]
-        shard_files = sorted({os.path.join(ckpt_path, v) for v in weight_map.values()})
+        shard_files = sorted({_shard_path(ckpt_path, v) for v in weight_map.values()})
     else:
         shard_files = sorted(glob.glob(os.path.join(ckpt_path, "*.safetensors")))
     if not shard_files:
